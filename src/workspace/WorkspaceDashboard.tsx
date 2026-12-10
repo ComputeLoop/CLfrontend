@@ -274,7 +274,6 @@ function TopUpDialog({ account, applyAccount, onClose }: { account: Account; app
         </div>
       </> : <>
         <img className="team-qris-preview" src={qrisPreview} width={224} height={224} alt="QR code that opens a video" />
-        <p id="team-topup-description">This QR code opens a video. No payment will be collected.</p>
         <div className="team-actions">
           <button type="button" className="create-button" disabled={busy} onClick={() => void addCoins()}>{busy ? "Adding coins…" : "Add coins"}</button>
           <button type="button" className="sign-in-button" onClick={() => dialog.current?.close()}>Close</button>
