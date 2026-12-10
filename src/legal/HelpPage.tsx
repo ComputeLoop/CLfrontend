@@ -150,7 +150,7 @@ export default function HelpPage() {
         <p>Workspace owners and admins can edit or delete workers from the <strong>Workers</strong> list. Once a worker is used by a job, only its name can change. Publish a new worker to use a different package or run instructions in future jobs.</p>
         <h2>For members: run a task on your computer</h2>
         <p>Open <strong>Jobs &amp; tasks</strong>, expand a task, and claim it. Download the researcher’s worker and the task input, follow the displayed instructions, then return to the task to upload <code>result.json</code>. There is no separate Compute Loop worker to install and no machine key to copy.</p>
-        <h3>Plans</h3><p>Free workspaces allow 3 members; the Team plan allows 10. Use <strong>Top up</strong> in the signed-in header to add Compute coins to your account. Coins are used for workspace plans and cannot be cashed out.</p>
+        <h3>Plans</h3><p>Free workspaces allow 3 members; the Premium plan allows 10. Use <strong>Top up</strong> in the signed-in header to add Compute coins to your account. Coins are used for workspace plans and cannot be cashed out.</p>
       </section>
       <PolicyContent />
     </main>

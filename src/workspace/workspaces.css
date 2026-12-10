@@ -12,6 +12,7 @@
 .team-topup-dialog::backdrop { background: rgb(28 28 31 / 55%); }
 .team-topup-dialog .modal-header { margin-bottom: 12px; }
 .team-topup-dialog summary { cursor: pointer; font-weight: 700; }
+.team-qris-preview { display: block; max-width: 100%; height: auto; margin: 12px auto; }
 .team-layout { max-width: 1240px; margin: 0 auto; padding: 28px 20px; display: grid; grid-template-columns: minmax(195px, 245px) minmax(0, 1fr); gap: 22px; }
 .team-content { min-width: 0; }
 .team-sidebar, .team-panel { background: white; border: 1px solid #e4e4df; border-radius: 14px; padding: 20px; }
