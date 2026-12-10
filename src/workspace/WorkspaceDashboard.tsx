@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useAuth } from "../context/useAuth";
+import qrisPreview from "./qris-preview.png";
 
 const API = (import.meta.env.VITE_API_URL || "http://localhost:6767").replace(/\/$/, "") + "/team";
 type Role = "owner" | "admin" | "member";
@@ -209,8 +210,8 @@ function JobForm({ teamId, apps, busy, perform }: { teamId: string; apps: App[];
 
 function TopUpDialog({ account, applyAccount, onClose }: { account: Account; applyAccount: (account: Account) => void; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const amount = useRef<HTMLInputElement>(null);
-  const [coins, setCoins] = useState(30);
+  const [step, setStep] = useState<"amount" | "payment" | "qr">("amount");
+  const [coins, setCoins] = useState(() => Math.min(account.price, 1000));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -218,15 +219,20 @@ function TopUpDialog({ account, applyAccount, onClose }: { account: Account; app
 
   useEffect(() => {
     if (!dialog.current?.open) dialog.current?.showModal();
-    amount.current?.focus();
-  }, []);
+    dialog.current?.querySelector<HTMLElement>("[data-step-focus]")?.focus();
+  }, [step]);
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  function choosePayment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || !validAmount) return;
+    setMessage("");
+    setStep("payment");
+  }
+
+  async function addCoins() {
+    if (step !== "qr" || busy || !validAmount) return;
     setBusy(true);
     setError("");
-    setMessage("");
     try {
       await api("/top-up", { coins });
       const notice = `Added ${coins.toLocaleString("id-ID")} ${coins === 1 ? "coin" : "coins"}.`;
@@ -236,6 +242,7 @@ function TopUpDialog({ account, applyAccount, onClose }: { account: Account; app
       } catch {
         setMessage(`${notice} Your balance will refresh shortly.`);
       }
+      setStep("amount");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not top up your balance.");
     } finally {
@@ -243,21 +250,39 @@ function TopUpDialog({ account, applyAccount, onClose }: { account: Account; app
     }
   }
 
-  return <dialog id="team-topup-dialog" ref={dialog} className="team-topup-dialog" aria-labelledby="team-topup-title" aria-describedby="team-topup-description" onClose={onClose} onCancel={(event) => { if (busy) event.preventDefault(); }}>
+  return <dialog id="team-topup-dialog" ref={dialog} className="team-topup-dialog" aria-labelledby="team-topup-title" aria-describedby="team-topup-description" onClose={onClose}>
     <div className="modal-header">
-      <h2 id="team-topup-title">Top up compute coins</h2>
-      <button type="button" className="close-button" aria-label="Close top-up" disabled={busy} onClick={() => dialog.current?.close()}>×</button>
+      <h2 id="team-topup-title">{step === "amount" ? "Top up Compute coins" : step === "payment" ? "Choose a payment method" : "QRIS"}</h2>
+      <button type="button" className="close-button" aria-label="Close top-up" data-step-focus={step === "qr" ? "" : undefined} onClick={() => dialog.current?.close()}>×</button>
     </div>
-    <p id="team-topup-description">Use Compute coins for workspace plans. No payment is required to add coins.</p>
-    <p><strong>{account.balance.toLocaleString("id-ID")}</strong> coins available</p>
-    <form className="team-form" onSubmit={(event) => void submit(event)}>
-      <label>Coins to top up<input ref={amount} type="number" min={1} max={1000} step={1} required disabled={busy} value={Number.isNaN(coins) ? "" : coins} onChange={(event) => setCoins(event.target.valueAsNumber)} /></label>
-      {validAmount && <small className="team-muted">Reference value: {idr(coins * account.idrPerCoin)}</small>}
-      <button type="submit" className="create-button" disabled={busy || !validAmount}>{busy ? "Adding coins…" : "Add coins"}</button>
-    </form>
+    {step === "amount" ? <>
+      <p id="team-topup-description">Use Compute coins for workspace plans. No payment is required to add coins.</p>
+      <p><strong>{account.balance.toLocaleString("id-ID")}</strong> coins available</p>
+      <form className="team-form" onSubmit={choosePayment}>
+        <label>Coins to top up<input data-step-focus type="number" min={1} max={1000} step={1} required value={Number.isNaN(coins) ? "" : coins} onChange={(event) => setCoins(event.target.valueAsNumber)} /></label>
+        {validAmount && <small className="team-muted">Reference value: {idr(coins * account.idrPerCoin)}</small>}
+        <button type="submit" className="create-button" disabled={!validAmount}>Continue</button>
+      </form>
+      {!!account.transactions.length && <details><summary>Coin history</summary><ul className="team-list">{account.transactions.map((item, i) => <li key={`${item.at}-${i}`}><span>{item.kind} <small>{new Date(item.at).toLocaleString()}</small></span><strong>{item.amount > 0 ? "+" : ""}{item.amount} coins</strong></li>)}</ul></details>}
+    </> : <>
+      <p><strong>{coins.toLocaleString("id-ID")} Compute {coins === 1 ? "coin" : "coins"}</strong> · {idr(coins * account.idrPerCoin)}</p>
+      {step === "payment" ? <>
+        <p id="team-topup-description">Select QRIS to view the QR code.</p>
+        <div className="team-actions">
+          <button type="button" className="create-button" data-step-focus onClick={() => setStep("qr")}>QRIS</button>
+          <button type="button" className="sign-in-button" onClick={() => setStep("amount")}>Back</button>
+        </div>
+      </> : <>
+        <img className="team-qris-preview" src={qrisPreview} width={224} height={224} alt="QR code that opens a video" />
+        <p id="team-topup-description">This QR code opens a video. No payment will be collected.</p>
+        <div className="team-actions">
+          <button type="button" className="create-button" disabled={busy} onClick={() => void addCoins()}>{busy ? "Adding coins…" : "Add coins"}</button>
+          <button type="button" className="sign-in-button" onClick={() => dialog.current?.close()}>Close</button>
+        </div>
+      </>}
+    </>}
     {error && <p className="team-alert" role="alert">{error}</p>}
     {message && <p className="team-message" role="status">{message}</p>}
-    {!!account.transactions.length && <details><summary>Coin history</summary><ul className="team-list">{account.transactions.map((item, i) => <li key={`${item.at}-${i}`}><span>{item.kind} <small>{new Date(item.at).toLocaleString()}</small></span><strong>{item.amount > 0 ? "+" : ""}{item.amount} coins</strong></li>)}</ul></details>}
   </dialog>;
 }
 
@@ -345,7 +370,7 @@ export function WorkspaceDashboard() {
         {!!account?.invites.length && <div className="team-invitations"><p className="team-kicker">INVITATIONS</p>{account.invites.map((invite) => <p key={invite.id}>{invite.name} <button className="team-secondary" disabled={busy} onClick={() => perform(async () => { await api(`${path(invite.id)}/join`, {}); setWorkspace(invite.id); setTab("jobs"); })}>Accept</button></p>)}</div>}
       </aside>
       <div className="team-content">
-        <section className="team-hero"><p className="team-kicker">{team ? `${paid ? "TEAM PLAN" : "FREE PLAN"} · ${team.role.toUpperCase()}` : "SHARED COMPUTE FOR STUDENT RESEARCH"}</p>
+        <section className="team-hero"><p className="team-kicker">{team ? `${paid ? "PREMIUM PLAN" : "FREE PLAN"} · ${team.role.toUpperCase()}` : "SHARED COMPUTE FOR STUDENT RESEARCH"}</p>
           <h1>{team?.name ?? "Put your team’s machines to work."}</h1>
           <p>{team ? (admin ? "Publish your worker and run instructions, then split the job into tasks members can run on their own computers." : "Pick a task, download the worker your researcher published, and submit the result after running it on your computer.") : `Hi ${user?.username ?? "there"}. Create a workspace or accept an invitation to run your team’s batch workloads.`}</p></section>
         {error && <p className="team-alert" role="alert">{error}</p>}{message && <p className="team-message" role="status">{message}</p>}
@@ -374,9 +399,9 @@ export function WorkspaceDashboard() {
           {owner && team && <WorkspaceDeletion key={team.id} team={team} busy={busy} perform={perform} />}
         </>}
         {tab === "plans" && account && team && <section className="team-panel"><h2>Workspace plans</h2>
-          <p>Free: {account.freeLimit} members. Team: {account.paidLimit} members for {account.price} Compute coins per 30 days. The owner counts toward the limit.</p>
-          {owner && <button disabled={busy} onClick={() => { if (window.confirm(`Spend ${account.price} coins to add 30 days to ${team.name}?`)) perform(async () => { await api(`${path(workspace)}/subscribe`, {}); }); }}>{paid ? "Extend Team plan" : "Activate Team plan"}</button>}
-          {paid && board && <p>Team plan active through {new Date(board.paidUntil).toLocaleDateString()}.</p>}
+          <p>Free: {account.freeLimit} members. Premium: {account.paidLimit} members for <strong>{idr(account.price * account.idrPerCoin)} per workspace per 30 days</strong> ({account.price} Compute coins). The owner counts toward the limit.</p>
+          {owner && <button disabled={busy} onClick={() => { if (window.confirm(`Spend ${account.price} coins to add 30 days of Premium to ${team.name}?`)) perform(async () => { await api(`${path(workspace)}/subscribe`, {}); }); }}>{paid ? "Extend Premium plan" : "Activate Premium plan"}</button>}
+          {paid && board && <p>Premium plan active through {new Date(board.paidUntil).toLocaleDateString()}.</p>}
         </section>}
       </div>
     </main>
